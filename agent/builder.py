@@ -649,7 +649,13 @@ class ImageBuilder(Base, JobMixin):
         if not self.no_push:
             self._push_docker_image()
         self._upload_built_assets()
+        if not self.no_push:
+            self._remove_local_image()
         return self.data
+
+    @step("Remove Local Image")
+    def _remove_local_image(self):
+        return remove_local_image(self._get_image_name())
 
     def _upload_built_assets(self):
         """Upload the assets this build made from the finished image, never from inside the build."""
@@ -874,7 +880,13 @@ class PatchImageBuilder(Base, JobMixin):
                 self._push_patch_image()
         finally:
             self._cleanup_container()
+        if not self.no_push:
+            self._remove_local_image()
         return self.data
+
+    @step("Remove Local Image")
+    def _remove_local_image(self):
+        return remove_local_image(self._get_image_name())
 
     @step("Start Base Container")
     def _start_base_container(self):
@@ -978,6 +990,16 @@ class PatchImageBuilder(Base, JobMixin):
 
 
 IMAGE_BENCH_PATH = "/home/frappe/frappe-bench"
+
+
+def remove_local_image(image_name: str) -> dict:
+    """Free the build server's disk once the image is safe in the registry."""
+    try:
+        docker.from_env().images.remove(image_name)
+    except docker.errors.APIError as e:
+        # The image is already pushed, so a failed cleanup must not fail the build
+        return {"removed": False, "error": str(e)}
+    return {"removed": True}
 
 
 def download_file(url: str, path: str) -> None:

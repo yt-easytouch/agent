@@ -84,6 +84,69 @@ class TestStampStepEnd(unittest.TestCase):
             self.assertEqual(stamp_step_end(line), line)
 
 
+class TestRemoveLocalImageAfterPush(unittest.TestCase):
+    def get_builder(self, no_push: bool) -> SimpleNamespace:
+        return SimpleNamespace(
+            _build_image=lambda context_tar_filepath: None,
+            build_failed=False,
+            no_push=no_push,
+            data={},
+            _push_docker_image=MagicMock(),
+            _upload_built_assets=MagicMock(),
+            _remove_local_image=MagicMock(),
+        )
+
+    def test_image_is_removed_from_the_build_server_after_the_push_and_asset_upload(self):
+        from agent.builder import ImageBuilder
+
+        builder = self.get_builder(no_push=False)
+        order = MagicMock()
+        order.attach_mock(builder._push_docker_image, "push")
+        order.attach_mock(builder._upload_built_assets, "upload")
+        order.attach_mock(builder._remove_local_image, "remove")
+        ImageBuilder._build_and_push(builder, "context.tar.gz")
+        self.assertEqual([c[0] for c in order.mock_calls], ["push", "upload", "remove"])
+
+    def test_image_built_without_a_push_is_kept_on_the_build_server(self):
+        from agent.builder import ImageBuilder
+
+        builder = self.get_builder(no_push=True)
+        ImageBuilder._build_and_push(builder, "context.tar.gz")
+        builder._remove_local_image.assert_not_called()
+
+    def test_failed_push_keeps_the_image_on_the_build_server(self):
+        from agent.builder import ImageBuilder
+
+        builder = self.get_builder(no_push=False)
+        builder._push_docker_image.side_effect = Exception("Failed to push image after multiple attempts")
+        with self.assertRaisesRegex(Exception, "Failed to push image"):
+            ImageBuilder._build_and_push(builder, "context.tar.gz")
+        builder._remove_local_image.assert_not_called()
+
+    def test_remove_local_image_removes_the_pushed_tag(self):
+        from agent.builder import remove_local_image
+
+        client = MagicMock()
+        with patch("agent.builder.docker.from_env", return_value=client):
+            result = remove_local_image("registry.easytouch.cloud/easytouch.cloud/bench-0051:p4t0dsl8vb")
+        client.images.remove.assert_called_once_with(
+            "registry.easytouch.cloud/easytouch.cloud/bench-0051:p4t0dsl8vb"
+        )
+        self.assertEqual(result, {"removed": True})
+
+    def test_failed_image_removal_is_reported_without_failing_the_build(self):
+        import docker
+
+        from agent.builder import remove_local_image
+
+        client = MagicMock()
+        client.images.remove.side_effect = docker.errors.APIError("conflict: image is being used")
+        with patch("agent.builder.docker.from_env", return_value=client):
+            result = remove_local_image("repo:tag")
+        self.assertFalse(result["removed"])
+        self.assertIn("image is being used", result["error"])
+
+
 class TestBuildContext(unittest.TestCase):
     def test_build_context_includes_the_asset_store_script(self):
         from agent.builder import ContextManager
