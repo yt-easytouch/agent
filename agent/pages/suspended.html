@@ -183,6 +183,31 @@
             footer a:hover { color: #101828; }
             footer .sep { color: #D0D5DD; }
 
+            .facts {
+                max-width: 24rem;
+                margin: 1.5rem auto 0;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.75rem;
+            }
+            .facts[hidden] { display: none; }
+            .facts div {
+                padding: 0.75rem 1rem;
+                border: 1px solid #FEE4E2;
+                border-radius: 1rem;
+                background-color: #FFFFFF;
+            }
+            .facts dt {
+                font-size: 12px;
+                color: #667085;
+            }
+            .facts dd {
+                margin: 0.25rem 0 0;
+                font-size: 16px;
+                font-weight: 600;
+                color: #101828;
+            }
+
             @media (max-width: 640px) {
                 .card { padding: 3rem 1.5rem; }
                 h1 { font-size: 30px; }
@@ -234,6 +259,18 @@
                     Fadlan la wadaag maamulaha si uu u cusbooneysiiyo Systemka, ama la xiriir Qaybta Macaamiisha Yooltech.
                 </p>
 
+                <!-- License facts, filled in from the portal when it answers -->
+                <dl class="facts" hidden>
+                    <div>
+                        <dt>Wuxuu dhacay</dt>
+                        <dd class="fact-expiry"></dd>
+                    </div>
+                    <div>
+                        <dt>Maalmaha ka dhacay</dt>
+                        <dd class="fact-days"></dd>
+                    </div>
+                </dl>
+
                 <div class="actions">
                     <a class="btn btn-primary renew-url" href="https://portal.yool.tech" target="_blank" rel="noopener noreferrer">
                         Hadda cusbooneysii
@@ -259,11 +296,46 @@
         <script>
             const siteName = window.location.hostname;
 
-            // Show the site's own address in the pill. "Renew" opens the
-            // customer portal, where licenses are renewed.
+            // Show the site's own address in the pill until the portal answers.
             if (siteName) {
                 document.querySelector('.site-name').textContent = siteName;
             }
+
+            // The proxy forwards /suspended-license.json to the portal's
+            // public_license_check for this host, so this is same-origin.
+            // If the portal is down, the page keeps the defaults above and
+            // "Renew" still opens the portal home page.
+            const MONTHS = ['Janaayo', 'Febraayo', 'Maarso', 'Abriil', 'Maajo', 'Juun',
+                'Luuliyo', 'Agoosto', 'Sebtembar', 'Oktoobar', 'Nofembar', 'Desembar'];
+
+            fetch('/suspended-license.json', { cache: 'no-store' })
+                .then((response) => (response.ok ? response.json() : null))
+                .then((data) => {
+                    const license = data && (data.message || data);
+                    if (!license || license.status !== 'success') return;
+
+                    if (license.product) {
+                        document.querySelector('.site-name').textContent = license.product;
+                    }
+
+                    const renewalUrl = String(license.renewal_url || '');
+                    if (renewalUrl.startsWith('https://portal.yool.tech/renew/')) {
+                        document.querySelector('.renew-url').href = renewalUrl;
+                    }
+
+                    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(license.expiry_date || '');
+                    if (match) {
+                        const day = Number(match[3]);
+                        const month = MONTHS[Number(match[2]) - 1];
+                        document.querySelector('.fact-expiry').textContent = `${day} ${month} ${match[1]}`;
+
+                        const daysAgo = Math.max(0, -Number(license.days_left || 0));
+                        document.querySelector('.fact-days').textContent =
+                            daysAgo === 1 ? '1 maalin' : `${daysAgo} maalmood`;
+                        document.querySelector('.facts').hidden = false;
+                    }
+                })
+                .catch(() => {});
 
             // "Check again" reloads the page: once the site is reactivated
             // the proxy serves the site instead of this page.
