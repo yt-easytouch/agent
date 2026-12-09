@@ -323,26 +323,6 @@ server {
 	location = /suspended.html {
 		internal;
 	}
-
-	# The suspended page reads this site's license (expiry, days, signed
-	# renewal link) from the customer portal. Asking through the proxy keeps
-	# it same-origin, and $host pins the lookup to the site being visited.
-	location = /suspended-license.json {
-		resolver 8.8.8.8 1.1.1.1 valid=600s;
-		resolver_timeout 5s;
-		proxy_pass https://portal.yool.tech/api/method/yshop.api.services.public_license_check?domain=$host;
-		proxy_set_header Host portal.yool.tech;
-		proxy_set_header Cookie "";
-		proxy_ssl_server_name on;
-		proxy_connect_timeout 5s;
-		proxy_read_timeout 10s;
-		proxy_hide_header Set-Cookie;
-		proxy_hide_header Access-Control-Allow-Origin;
-		proxy_hide_header Access-Control-Allow-Credentials;
-		proxy_hide_header Access-Control-Allow-Headers;
-		proxy_hide_header Access-Control-Allow-Methods;
-		add_header Cache-Control "no-store" always;
-	}
 }
 
 
