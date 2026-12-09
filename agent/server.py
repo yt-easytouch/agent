@@ -83,6 +83,17 @@ class Server(Base):
         return self.config.get("press_url", "https://frappecloud.com")
 
     @property
+    def is_proxy_server(self) -> bool:
+        # Frappe Cloud names proxies n1, n2, ... but our proxy is
+        # proxy.easytouch.cloud, so also go by the proxy config on disk.
+        name = self.config.get("name") or ""
+        if name.startswith("n") and not name.startswith("nat"):
+            return True
+        return name.startswith("proxy") or os.path.exists(
+            os.path.join(self.directory, "nginx", "proxy.conf")
+        )
+
+    @property
     def backup_workers(self) -> int:
         return self.config.get("backup_workers", 1)
 
@@ -983,11 +994,7 @@ class Server(Base):
                     )
 
         # Stop NGINX Reload Manager if it's a proxy server
-        is_proxy_server = (
-            self.config.get("domain")
-            and self.config.get("name").startswith("n")
-            and not self.config.get("name").startswith("nat")
-        )
+        is_proxy_server = self.config.get("domain") and self.is_proxy_server
         if is_proxy_server:
             self.execute(
                 "sudo supervisorctl stop agent:nginx_reload_manager",
@@ -1286,7 +1293,7 @@ class Server(Base):
             "sentry_dsn": self.config.get("sentry_dsn"),
             "is_standalone": self.config.get("standalone", False),
         }
-        if self.config.get("name").startswith("n") and not self.config.get("name").startswith("nat"):
+        if self.is_proxy_server:
             data["is_proxy_server"] = True
 
         if self.config.get("name", "").startswith("fs"):
