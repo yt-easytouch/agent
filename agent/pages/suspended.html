@@ -197,8 +197,8 @@
         <header>
             <div class="topbar">
                 <img src="https://easytouch.cloud/files/et_logo.png" alt="easyTouch" />
-                <a class="topbar-link" href="https://easytouch.cloud/dashboard">
-                    <span>Easytouch Cloud</span>
+                <a class="topbar-link" href="https://portal.yool.tech" target="_blank" rel="noopener noreferrer">
+                    <span>MyYool</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M7 17L17 7M8 7h9v9" />
                     </svg>
@@ -235,7 +235,7 @@
                 </p>
 
                 <div class="actions">
-                    <a class="btn btn-primary dashboard-url" href="https://easytouch.cloud/dashboard" target="_blank" rel="noopener noreferrer">
+                    <a class="btn btn-primary renew-url" href="https://portal.yool.tech" target="_blank" rel="noopener noreferrer">
                         Hadda cusbooneysii
                     </a>
                     <button type="button" class="btn btn-secondary recheck">
@@ -259,12 +259,10 @@
         <script>
             const siteName = window.location.hostname;
 
-            // Show the site's own address in the pill and send the owner
-            // straight to this site's page in the dashboard.
+            // Show the site's own address in the pill. "Renew" opens the
+            // customer portal, where licenses are renewed.
             if (siteName) {
                 document.querySelector('.site-name').textContent = siteName;
-                document.querySelector('.dashboard-url').href =
-                    `https://easytouch.cloud/dashboard/sites/${siteName}/overview`;
             }
 
             // "Check again" reloads the page: once the site is reactivated
